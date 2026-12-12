@@ -1,0 +1,107 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev'
+}
+
+group = 'dev.buildprintae2'
+version = project.mod_version
+
+base {
+    archivesName = 'buildprint-ae2-integration'
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+sourceSets {
+    client {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output + configurations.runtimeClasspath
+    }
+}
+
+dependencies {
+    compileOnly "maven.modrinth:buildprint:${project.buildprint_version}"
+    compileOnly "maven.modrinth:ae2:${project.ae2_version}"
+    runtimeOnly "maven.modrinth:ae2:${project.ae2_version}"
+    runtimeOnly 'org.appliedenergistics:guideme:21.1.1'
+
+    testCompileOnly "maven.modrinth:buildprint:${project.buildprint_version}"
+    testCompileOnly "maven.modrinth:ae2:${project.ae2_version}"
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation 'org.junit.jupiter:junit-jupiter-params'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine'
+    testImplementation 'org.assertj:assertj-core:3.26.0'
+    testImplementation 'org.mockito:mockito-junit-jupiter:5.12.0'
+    testImplementation "net.neoforged:testframework:${project.neoforge_version}"
+}
+
+test {
+    useJUnitPlatform()
+    maxHeapSize = '2G'
+}
+
+neoForge {
+    version = project.neoforge_version
+    validateAccessTransformers = true
+
+    mods {
+        buildprint_ae2 {
+            sourceSet sourceSets.main
+        }
+    }
+
+    runs {
+        client {
+            client()
+            sourceSet = sourceSets.client
+            gameDirectory = project.file('run/client')
+        }
+        server {
+            server()
+            gameDirectory = project.file('run/server')
+        }
+        gametest {
+            type = 'gameTestServer'
+            gameDirectory = project.file('build/gametest')
+            systemProperty 'appeng.tests', 'true'
+        }
+    }
+
+    unitTest {
+        enable()
+        testedMod = mods.buildprint_ae2
+    }
+}
+
+// BuildPrint is a client-only mod dependency, not part of the server runtime.
+dependencies {
+    clientRuntimeOnly "maven.modrinth:buildprint:${project.buildprint_version}"
+}
+
+def resourceProperties = [
+        'mod_version': project.mod_version,
+        'minecraft_version': project.minecraft_version,
+        'neoforge_version_range': project.neoforge_version_range
+]
+
+processResources {
+    inputs.properties(resourceProperties)
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand(resourceProperties)
+    }
+}
+
+jar {
+    manifest {
+        attributes(
+                'Implementation-Title': 'BuildPrint AE2 Integration',
+                'Implementation-Version': project.mod_version.toString()
+        )
+    }
+}

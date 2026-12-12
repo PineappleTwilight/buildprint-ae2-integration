@@ -1,0 +1,38 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "MIT"
+
+[[mods]]
+modId = "buildprint_ae2"
+version = "${mod_version}"
+displayName = "BuildPrint AE2 Integration"
+description = "Automatically restocks BuildPrint easy place and the printer from AE2 ME storage through a functioning wireless terminal."
+authors = "BuildPrint AE2 Integration contributors"
+
+[[dependencies.buildprint_ae2]]
+modId = "neoforge"
+type = "required"
+versionRange = "${neoforge_version_range}"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.buildprint_ae2]]
+modId = "minecraft"
+type = "required"
+versionRange = "[${minecraft_version}]"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.buildprint_ae2]]
+modId = "ae2"
+type = "required"
+versionRange = "[19.2.0,20)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.buildprint_ae2]]
+modId = "buildprint"
+type = "optional"
+versionRange = "[0.2.0,)"
+ordering = "AFTER"
+side = "CLIENT"
