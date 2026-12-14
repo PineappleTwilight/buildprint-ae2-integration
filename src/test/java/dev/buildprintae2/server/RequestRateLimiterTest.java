@@ -3,6 +3,7 @@ package dev.buildprintae2.server;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 
@@ -17,6 +18,22 @@ class RequestRateLimiterTest {
         assertThat(limiter.tryAccept(first, 104)).isFalse();
         assertThat(limiter.tryAccept(second, 104)).isTrue();
         assertThat(limiter.tryAccept(first, 105)).isTrue();
+    }
+
+    @Test
+    void usesTheLatestConfiguredIntervalForEachRequest() {
+        AtomicInteger interval = new AtomicInteger(5);
+        RequestRateLimiter limiter = new RequestRateLimiter(interval::get);
+        UUID player = UUID.randomUUID();
+
+        assertThat(limiter.tryAccept(player, 100)).isTrue();
+        interval.set(2);
+        assertThat(limiter.tryAccept(player, 102)).isTrue();
+        interval.set(10);
+        assertThat(limiter.tryAccept(player, 111)).isFalse();
+        assertThat(limiter.tryAccept(player, 112)).isTrue();
+        interval.set(1);
+        assertThat(limiter.tryAccept(player, 113)).isTrue();
     }
 
     @Test

@@ -21,14 +21,20 @@ import dev.buildprintae2.restock.RestockTarget;
 public final class WirelessRestockService {
     private final TerminalFinder terminalFinder;
     private final ExtractionOperation extraction;
+    private final CraftingHook craftingHook;
 
     public WirelessRestockService() {
-        this(new Ae2TerminalFinder(), StorageHelper::poweredExtraction);
+        this(new Ae2TerminalFinder(), StorageHelper::poweredExtraction, CraftingSessions.hook());
     }
 
     WirelessRestockService(TerminalFinder terminalFinder, ExtractionOperation extraction) {
+        this(terminalFinder, extraction, CraftingHook.NONE);
+    }
+
+    WirelessRestockService(TerminalFinder terminalFinder, ExtractionOperation extraction, CraftingHook craftingHook) {
         this.terminalFinder = terminalFinder;
         this.extraction = extraction;
+        this.craftingHook = craftingHook;
     }
 
     public int restock(Player player, List<RestockTarget> request) {
@@ -66,16 +72,21 @@ public final class WirelessRestockService {
 
             long extracted = extraction.extract(
                     connection.energy(), connection.inventory(), key, amount, connection.actionSource());
-            if (extracted <= 0) {
-                continue;
-            }
-            if (extracted > amount) {
-                throw new IllegalStateException("AE2 returned more items than the extraction request allowed");
+            if (extracted < 0 || extracted > amount) {
+                throw new IllegalStateException("AE2 returned an extraction count outside the request");
             }
 
-            int count = (int) extracted;
-            plan.apply(inventory, key.toStack(count), count);
-            total += count;
+            if (extracted > 0) {
+                int count = (int) extracted;
+                plan.apply(inventory, key.toStack(count), count);
+                total += count;
+            }
+
+            long remaining = plan.deficit() - extracted;
+            if (remaining > 0) {
+                craftingHook.requestAutomaticCraft(
+                        player, connection, item.get(), target.itemId(), remaining);
+            }
         }
         return total;
     }

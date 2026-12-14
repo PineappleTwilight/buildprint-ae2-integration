@@ -9,16 +9,17 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import dev.buildprintae2.BuildPrintAe2Config;
 import dev.buildprintae2.network.RestockRequestPayload;
 
 /** Registers and handles the server-bound restock channel on the server thread. */
 public final class RestockRequestHandler {
     private static final Logger LOGGER = LoggerFactory.getLogger(RestockRequestHandler.class);
-    private static final long MINIMUM_REQUEST_INTERVAL_TICKS = 5;
-    private static final long ERROR_LOG_INTERVAL_TICKS = 200;
+    private static final int ERROR_LOG_INTERVAL_TICKS = 200;
 
     private static final WirelessRestockService RESTOCK_SERVICE = new WirelessRestockService();
-    private static final RequestRateLimiter REQUEST_LIMITER = new RequestRateLimiter(MINIMUM_REQUEST_INTERVAL_TICKS);
+    private static final RequestRateLimiter REQUEST_LIMITER = new RequestRateLimiter(
+            BuildPrintAe2Config::serverMinimumRequestIntervalTicks);
     private static final RequestRateLimiter ERROR_LOG_LIMITER = new RequestRateLimiter(ERROR_LOG_INTERVAL_TICKS);
 
     private RestockRequestHandler() {

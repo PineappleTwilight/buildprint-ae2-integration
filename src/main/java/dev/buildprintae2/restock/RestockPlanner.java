@@ -58,6 +58,54 @@ public final class RestockPlanner {
                 .toList();
     }
 
+    public static List<RestockTarget> planRanked(
+            List<MaterialNeed> needs,
+            Map<String, MaterialRank> eligibleRanks,
+            String heldItemId,
+            Map<String, Integer> carriedCounts,
+            ToIntFunction<String> maxStackSizes,
+            int limit) {
+        if (limit <= 0) {
+            return List.of();
+        }
+
+        Map<String, Integer> largestNeeds = new LinkedHashMap<>();
+        for (MaterialNeed need : needs) {
+            if (need == null || need.itemId() == null || need.itemId().isBlank()
+                    || need.stillNeeded() <= 0 || !eligibleRanks.containsKey(need.itemId())) {
+                continue;
+            }
+            largestNeeds.merge(need.itemId(), need.stillNeeded(), Math::max);
+        }
+
+        List<RankedCandidate> candidates = new ArrayList<>();
+        for (Map.Entry<String, Integer> entry : largestNeeds.entrySet()) {
+            String itemId = entry.getKey();
+            int maxStackSize = maxStackSizes.applyAsInt(itemId);
+            if (maxStackSize <= 0) {
+                continue;
+            }
+
+            int target = Math.min(maxStackSize, entry.getValue());
+            if (carriedCounts.getOrDefault(itemId, 0) < target) {
+                candidates.add(new RankedCandidate(itemId, target, eligibleRanks.get(itemId)));
+            }
+        }
+
+        candidates.sort(Comparator
+                .comparingInt((RankedCandidate candidate) -> candidate.rank().y())
+                .thenComparingDouble(candidate -> candidate.rank().distanceSquared())
+                .thenComparing(candidate -> !candidate.itemId().equals(heldItemId))
+                .thenComparingInt(candidate -> candidate.rank().materialOrder()));
+        return candidates.stream()
+                .limit(limit)
+                .map(candidate -> new RestockTarget(candidate.itemId(), candidate.targetCount()))
+                .toList();
+    }
+
     private record Candidate(String itemId, int targetCount, int priority) {
+    }
+
+    private record RankedCandidate(String itemId, int targetCount, MaterialRank rank) {
     }
 }

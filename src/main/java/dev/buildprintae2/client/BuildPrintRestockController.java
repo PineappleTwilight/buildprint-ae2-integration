@@ -1,14 +1,10 @@
 package dev.buildprintae2.client;
 
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import com.buildprint.api.BuildprintActions;
-import com.buildprint.api.BuildprintPlacements;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -20,28 +16,31 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import dev.buildprintae2.BuildPrintAe2Config;
 import dev.buildprintae2.network.RestockRequestPayload;
-import dev.buildprintae2.restock.ExpectedBlockState;
+import dev.buildprintae2.restock.EligibleMaterialScanner;
 import dev.buildprintae2.restock.MaterialNeed;
+import dev.buildprintae2.restock.MaterialRank;
 import dev.buildprintae2.restock.RequestValidator;
 import dev.buildprintae2.restock.RestockPlanner;
 import dev.buildprintae2.restock.RestockTarget;
+import dev.buildprintae2.restock.RestockTimer;
+import dev.buildprintae2.restock.SchematicPosition;
 
 /** Keeps BuildPrint's active materials topped up without touching BuildPrint internals. */
 final class BuildPrintRestockController {
-    private static final int RESTOCK_INTERVAL_TICKS = 10;
     private static final int NEARBY_SCAN_RADIUS = 6;
 
-    private static int ticksUntilRestock;
+    private static final RestockTimer RESTOCK_TIMER = new RestockTimer();
 
     private BuildPrintRestockController() {
     }
 
     static void onClientTick(ClientTickEvent.Post event) {
-        if (++ticksUntilRestock < RESTOCK_INTERVAL_TICKS) {
+        SchematicCraftQueueController.onClientTick();
+        if (!RESTOCK_TIMER.shouldRun(BuildPrintAe2Config.clientRestockIntervalTicks())) {
             return;
         }
-        ticksUntilRestock = 0;
 
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
@@ -49,18 +48,27 @@ final class BuildPrintRestockController {
             return;
         }
 
+        BlockPos playerPosition = player.blockPosition();
         String dimension = minecraft.level.dimension().location().toString();
-        List<MaterialNeed> needs = collectNeeds(dimension);
-        if (needs.isEmpty()) {
+        List<BuildPrintPlacementReader.Placement> placements = BuildPrintPlacementReader.readInside(
+                playerPosition, dimension);
+        if (placements.isEmpty()) {
             return;
         }
 
-        Set<String> nearbyItems = collectNearbyItems(player.blockPosition(), dimension);
+        List<MaterialNeed> needs = placements.stream()
+                .flatMap(placement -> placement.needs().stream())
+                .toList();
+        List<SchematicPosition> positions = BuildPrintPlacementReader.nearbyPositions(
+                placements, playerPosition, NEARBY_SCAN_RADIUS);
+        Map<String, MaterialRank> eligibleRanks = EligibleMaterialScanner.scan(
+                minecraft.level, playerPosition, positions);
+
         Map<String, Integer> carriedCounts = countCarriedItems(player);
         String heldItemId = itemId(player.getMainHandItem());
-        List<RestockTarget> targets = RestockPlanner.plan(
+        List<RestockTarget> targets = RestockPlanner.planRanked(
                 needs,
-                nearbyItems,
+                eligibleRanks,
                 heldItemId,
                 carriedCounts,
                 BuildPrintRestockController::maxStackSize,
@@ -74,52 +82,6 @@ final class BuildPrintRestockController {
         return BuildprintActions.isAvailable()
                 && (Boolean.TRUE.equals(BuildprintActions.isOn("buildprint:assist"))
                         || Boolean.TRUE.equals(BuildprintActions.isOn("buildprint:printer")));
-    }
-
-    private static List<MaterialNeed> collectNeeds(String dimension) {
-        List<MaterialNeed> needs = new ArrayList<>();
-        if (!BuildprintPlacements.isAvailable()) {
-            return needs;
-        }
-
-        for (int placement : BuildprintPlacements.ids()) {
-            if (!BuildprintPlacements.visible(placement)
-                    || !dimension.equals(BuildprintPlacements.dimension(placement))) {
-                continue;
-            }
-
-            for (Map.Entry<String, int[]> material : BuildprintPlacements.materials(placement).entrySet()) {
-                int[] counts = material.getValue();
-                if (counts != null && counts.length >= 3 && counts[2] > 0) {
-                    needs.add(new MaterialNeed(material.getKey(), counts[2]));
-                }
-            }
-        }
-        return needs;
-    }
-
-    private static Set<String> collectNearbyItems(BlockPos center, String dimension) {
-        Set<String> nearbyItems = new HashSet<>();
-        for (int y = -NEARBY_SCAN_RADIUS; y <= NEARBY_SCAN_RADIUS; y++) {
-            for (int z = -NEARBY_SCAN_RADIUS; z <= NEARBY_SCAN_RADIUS; z++) {
-                for (int x = -NEARBY_SCAN_RADIUS; x <= NEARBY_SCAN_RADIUS; x++) {
-                    int worldX = center.getX() + x;
-                    int worldY = center.getY() + y;
-                    int worldZ = center.getZ() + z;
-                    String expected = BuildprintPlacements.expectedAt(dimension, worldX, worldY, worldZ);
-                    if (expected == null || !needsBuilding(dimension, worldX, worldY, worldZ)) {
-                        continue;
-                    }
-                    ExpectedBlockState.itemIdFromBlockState(expected).ifPresent(nearbyItems::add);
-                }
-            }
-        }
-        return nearbyItems;
-    }
-
-    private static boolean needsBuilding(String dimension, int x, int y, int z) {
-        String status = BuildprintPlacements.statusAt(dimension, x, y, z);
-        return "MISSING".equals(status) || "WRONG_BLOCK".equals(status) || "WRONG_STATE".equals(status);
     }
 
     private static Map<String, Integer> countCarriedItems(LocalPlayer player) {

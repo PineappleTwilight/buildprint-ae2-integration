@@ -4,6 +4,7 @@ import java.util.Optional;
 
 import appeng.api.networking.energy.IEnergySource;
 import appeng.api.networking.security.IActionSource;
+import appeng.api.networking.IGridNode;
 import appeng.api.storage.MEStorage;
 import appeng.helpers.WirelessTerminalMenuHost;
 import appeng.items.tools.powered.WirelessTerminalItem;
@@ -58,6 +59,11 @@ final class Ae2TerminalFinder implements TerminalFinder {
         @Override
         public IActionSource actionSource() {
             return actionSource;
+        }
+
+        @Override
+        public IGridNode actionableNode() {
+            return host.getActionableNode();
         }
     }
 }
