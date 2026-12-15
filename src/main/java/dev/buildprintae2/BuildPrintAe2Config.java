@@ -11,6 +11,7 @@ public final class BuildPrintAe2Config {
     private static final boolean DEFAULT_AUTOCRAFT_MISSING_BLOCKS = false;
 
     private static final ModConfigSpec.IntValue CLIENT_RESTOCK_INTERVAL;
+    private static final ModConfigSpec.BooleanValue CLIENT_PRINTER_AUTO_BREAK;
     private static final ModConfigSpec.IntValue SERVER_MINIMUM_REQUEST_INTERVAL;
     private static final ModConfigSpec.BooleanValue AUTOCRAFT_MISSING_BLOCKS;
 
@@ -24,6 +25,11 @@ public final class BuildPrintAe2Config {
                         "20 ticks are one second at the normal client tick rate.")
                 .defineInRange("restockIntervalTicks", DEFAULT_CLIENT_INTERVAL_TICKS,
                         MIN_INTERVAL_TICKS, MAX_INTERVAL_TICKS);
+        CLIENT_PRINTER_AUTO_BREAK = client
+                .comment("Allow printer mode to mine WRONG_BLOCK and WRONG_STATE positions",
+                        "with the fastest suitable hotbar tool using normal survival mechanics.",
+                        "Disabled by default because this replaces existing blocks.")
+                .define("printerAutoBreak", false);
         CLIENT_SPEC = client.build();
 
         ModConfigSpec.Builder server = new ModConfigSpec.Builder();
@@ -47,6 +53,10 @@ public final class BuildPrintAe2Config {
 
     public static int clientRestockIntervalTicks() {
         return CLIENT_RESTOCK_INTERVAL.getAsInt();
+    }
+
+    public static boolean clientPrinterAutoBreak() {
+        return CLIENT_PRINTER_AUTO_BREAK.getAsBoolean();
     }
 
     public static int serverMinimumRequestIntervalTicks() {

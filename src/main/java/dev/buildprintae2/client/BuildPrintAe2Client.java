@@ -12,6 +12,7 @@ public final class BuildPrintAe2Client {
     public BuildPrintAe2Client() {
         if (ModList.get().isLoaded("buildprint")) {
             NeoForge.EVENT_BUS.addListener(BuildPrintRestockController::onClientTick);
+            NeoForge.EVENT_BUS.addListener(PrinterAutoBreakController::onClientTick);
         }
     }
 }

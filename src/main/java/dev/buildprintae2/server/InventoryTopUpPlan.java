@@ -25,13 +25,7 @@ final class InventoryTopUpPlan {
 
     static InventoryTopUpPlan create(Inventory inventory, ItemStack requestedStack, int targetCount) {
         ItemStack template = requestedStack.copyWithCount(1);
-        int existing = 0;
-        for (int slot = 0; slot < ORDINARY_INVENTORY_SLOTS; slot++) {
-            ItemStack stack = inventory.getItem(slot);
-            if (!stack.isEmpty() && ItemStack.isSameItemSameComponents(template, stack)) {
-                existing += stack.getCount();
-            }
-        }
+        int existing = countMatchingOrdinarySlots(inventory, requestedStack);
 
         int deficit = Math.max(0, targetCount - existing);
         int remaining = deficit;
@@ -56,6 +50,21 @@ final class InventoryTopUpPlan {
         }
 
         return new InventoryTopUpPlan(template, deficit, deposits);
+    }
+
+    static int countMatchingOrdinarySlots(Inventory inventory, ItemStack requestedStack) {
+        if (inventory == null || requestedStack == null || requestedStack.isEmpty()) {
+            return 0;
+        }
+        ItemStack template = requestedStack.copyWithCount(1);
+        int existing = 0;
+        for (int slot = 0; slot < ORDINARY_INVENTORY_SLOTS; slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (!stack.isEmpty() && ItemStack.isSameItemSameComponents(template, stack)) {
+                existing += stack.getCount();
+            }
+        }
+        return existing;
     }
 
     int deficit() {

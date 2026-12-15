@@ -129,6 +129,26 @@ class CraftingSessionManagerTest {
     }
 
     @Test
+    void cooledQueueHeadDoesNotBlockLaterEligibleEntriesAndPreservesFifo() {
+        manager.requestManualCraft(player, List.of(
+                new CraftQueueTarget("minecraft:stone", 1),
+                new CraftQueueTarget("minecraft:dirt", 1),
+                new CraftQueueTarget("minecraft:cobblestone", 1)));
+        manager.session(playerId).setCooldown("minecraft:stone", gameTime.get(), 200);
+        int craftabilityChecksBeforeTick = environment.craftabilityChecks;
+
+        manager.tick(gameTime.get(), id -> player);
+
+        assertThat(environment.craftabilityChecks - craftabilityChecksBeforeTick).isEqualTo(2);
+        assertThat(environment.begins).hasSize(2);
+        assertThat(environment.begins.get(0).item).isEqualTo(Items.DIRT);
+        assertThat(environment.begins.get(1).item).isEqualTo(Items.COBBLESTONE);
+        assertThat(manager.session(playerId).queue())
+                .extracting(PlayerCraftingSession.PendingCraft::itemId)
+                .containsExactly("minecraft:stone");
+    }
+
+    @Test
     void distinctTypesAreCappedAtSixtyFour() {
         List<Item> items = blockItems(65);
         for (int i = 0; i < 64; i++) {
@@ -527,6 +547,7 @@ class CraftingSessionManagerTest {
         final Map<Item, Long> stock = new HashMap<>();
         final List<BeginCall> begins = new ArrayList<>();
         final List<ICraftingLink> links = new ArrayList<>();
+        int craftabilityChecks;
         int submits;
         Function<ICraftingPlan, ICraftingSubmitResult> submit = plan -> {
             ICraftingLink link = mock(ICraftingLink.class);
@@ -544,6 +565,7 @@ class CraftingSessionManagerTest {
 
         @Override
         public boolean isCraftable(WirelessConnection connection, Item item) {
+            craftabilityChecks++;
             return true;
         }
 

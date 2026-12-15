@@ -13,6 +13,7 @@ import appeng.api.storage.MEStorage;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -64,10 +65,11 @@ final class Ae2CraftingEnvironment implements CraftingEnvironment {
 
     @Override
     public long carried(ServerPlayer player, Item item) {
-        if (player == null || player.getInventory() == null) {
+        if (player == null || item == null || player.getInventory() == null) {
             return 0;
         }
-        return player.getInventory().countItem(item);
+        return InventoryTopUpPlan.countMatchingOrdinarySlots(
+                player.getInventory(), new ItemStack(item));
     }
 
     @Override

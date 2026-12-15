@@ -254,12 +254,21 @@ public final class CraftingSessionManager {
     }
 
     private void startQueued(PlayerCraftingSession session, long gameTime) {
-        while (session.activeJobs().size() < ACTIVE_LIMIT && !session.queue().isEmpty()) {
-            PlayerCraftingSession.PendingCraft request = session.queue().pollFirst();
-            if (session.isOnCooldown(request.itemId(), gameTime)) {
-                session.queue().addFirst(request);
+        if (session.activeJobs().size() >= ACTIVE_LIMIT || session.queue().isEmpty()) {
+            return;
+        }
+
+        // Inspect a stable snapshot so cooled entries remain queued without being revisited this tick.
+        List<PlayerCraftingSession.PendingCraft> queued = new ArrayList<>(session.queue());
+        for (PlayerCraftingSession.PendingCraft request : queued) {
+            if (session.activeJobs().size() >= ACTIVE_LIMIT) {
                 break;
             }
+            if (session.isOnCooldown(request.itemId(), gameTime)) {
+                continue;
+            }
+
+            session.queue().remove(request);
             if (!environment.isCraftable(session.connection(), request.item())) {
                 fail(session, request.itemId(), gameTime, "no crafting pattern", null);
                 continue;

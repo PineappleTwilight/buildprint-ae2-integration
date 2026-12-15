@@ -182,7 +182,7 @@ Known null transitions are guarded explicitly. Unexpected `RuntimeException`s fr
 
 BuildPrint's aggregate `materials(id)` keys can represent decomposed materials rather than `expected.getBlock().asItem()`. Examples include redstone wire/redstone, water/water bucket, wall torch/torch, crops/seeds, and potted plants/flower pot plus plant.
 
-Use BuildPrint's public `CellItems.of(expectedStateString)` mapper at the placement-reader boundary so positions and aggregate needs use identical item IDs. One expected position may therefore produce multiple material-specific `SchematicPosition` records sharing the same expected state and world position. A null or empty decomposition makes that position ineligible and produces a rate-limited contextual warning rather than an exception.
+Use BuildPrint's public `CellItems.of(expectedStateString)` mapper at the placement-reader boundary so positions and aggregate needs use identical item IDs. One expected position may therefore produce multiple material-specific `SchematicPosition` records sharing the same expected state and world position. An empty decomposition makes that position ineligible and produces a rate-limited contextual warning rather than an exception. A null decomposition falls back to the expected block's direct item, which also covers ordinary blocks when BuildPrint's runtime `BlockFacts` is unavailable.
 
 Add the canonical material item ID to `SchematicPosition`; `EligibleMaterialScanner` uses that ID instead of deriving and rejecting IDs through `BlockItem`. Support survival eligibility still comes from the complete expected block state. The server continues to enforce its existing block-item-only autocrafting rule; this change does not loosen that rule.
 

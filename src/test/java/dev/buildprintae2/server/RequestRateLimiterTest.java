@@ -48,11 +48,27 @@ class RequestRateLimiterTest {
     }
 
     @Test
-    void clockMovingBackwardsResetsTheWindow() {
+    void clockMovingBackwardsRejectsAndRebaselinesTheWindow() {
         RequestRateLimiter limiter = new RequestRateLimiter(5);
         UUID player = UUID.randomUUID();
 
         assertThat(limiter.tryAccept(player, 100)).isTrue();
-        assertThat(limiter.tryAccept(player, 1)).isTrue();
+        assertThat(limiter.tryAccept(player, 1)).isFalse();
+        assertThat(limiter.tryAccept(player, 2)).isFalse();
+        assertThat(limiter.tryAccept(player, 6)).isTrue();
+    }
+
+    @Test
+    void clearRemovesEveryPlayersRateLimitState() {
+        RequestRateLimiter limiter = new RequestRateLimiter(5);
+        UUID first = UUID.randomUUID();
+        UUID second = UUID.randomUUID();
+
+        assertThat(limiter.tryAccept(first, 100)).isTrue();
+        assertThat(limiter.tryAccept(second, 100)).isTrue();
+        limiter.clear();
+
+        assertThat(limiter.tryAccept(first, 100)).isTrue();
+        assertThat(limiter.tryAccept(second, 100)).isTrue();
     }
 }

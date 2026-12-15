@@ -30,6 +30,7 @@ dependencies {
     runtimeOnly 'org.appliedenergistics:guideme:21.1.1'
 
     testCompileOnly "maven.modrinth:buildprint:${project.buildprint_version}"
+    testRuntimeOnly "maven.modrinth:buildprint:${project.buildprint_version}"
     testCompileOnly "maven.modrinth:ae2:${project.ae2_version}"
     testImplementation platform('org.junit:junit-bom:5.10.2')
     testImplementation 'org.junit.jupiter:junit-jupiter'

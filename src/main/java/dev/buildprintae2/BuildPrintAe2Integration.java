@@ -22,6 +22,8 @@ public final class BuildPrintAe2Integration {
         modBus.addListener(CraftingRequestHandler::register);
         NeoForge.EVENT_BUS.addListener(RestockRequestHandler::onPlayerLoggedOut);
         NeoForge.EVENT_BUS.addListener(CraftingRequestHandler::onPlayerLoggedOut);
+        NeoForge.EVENT_BUS.addListener(RestockRequestHandler::onServerStopping);
+        NeoForge.EVENT_BUS.addListener(CraftingRequestHandler::onServerStopping);
         NeoForge.EVENT_BUS.addListener(CraftingSessions::onServerTick);
         NeoForge.EVENT_BUS.addListener(CraftingSessions::onPlayerLoggedOut);
         NeoForge.EVENT_BUS.addListener(CraftingSessions::onServerStopping);

@@ -6,6 +6,7 @@ import java.util.function.BooleanSupplier;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
@@ -18,7 +19,7 @@ import dev.buildprintae2.network.QueueCraftingRequestPayload;
 public final class CraftingRequestHandler {
     private static final int MINIMUM_REQUEST_INTERVAL_TICKS = 5;
 
-    private static final RequestRateLimiter REQUEST_LIMITER =
+    static final RequestRateLimiter REQUEST_LIMITER =
             new RequestRateLimiter(MINIMUM_REQUEST_INTERVAL_TICKS);
     static BooleanSupplier autocraftEnabled = BuildPrintAe2Config::serverAutocraftMissingBlocks;
 
@@ -40,6 +41,10 @@ public final class CraftingRequestHandler {
     }
 
     static void handle(ServerPlayer player, List<CraftQueueTarget> targets) {
+        if (player.isSpectator()) {
+            return;
+        }
+
         long gameTime = player.level().getGameTime();
         if (!REQUEST_LIMITER.tryAccept(player.getUUID(), gameTime)) {
             return;
@@ -67,5 +72,9 @@ public final class CraftingRequestHandler {
 
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         REQUEST_LIMITER.remove(event.getEntity().getUUID());
+    }
+
+    public static void onServerStopping(ServerStoppingEvent event) {
+        REQUEST_LIMITER.clear();
     }
 }

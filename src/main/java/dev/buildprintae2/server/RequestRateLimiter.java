@@ -24,9 +24,15 @@ final class RequestRateLimiter {
 
     boolean tryAccept(UUID playerId, long gameTime) {
         Long previous = lastAcceptedTicks.get(playerId);
-        if (previous != null && gameTime >= previous
-                && gameTime - previous < minimumIntervalTicks.getAsInt()) {
-            return false;
+        if (previous != null) {
+            if (gameTime < previous) {
+                // Reject the rewound request, but use its timestamp as the next interval's baseline.
+                lastAcceptedTicks.put(playerId, gameTime);
+                return false;
+            }
+            if (gameTime - previous < minimumIntervalTicks.getAsInt()) {
+                return false;
+            }
         }
         lastAcceptedTicks.put(playerId, gameTime);
         return true;
@@ -34,5 +40,9 @@ final class RequestRateLimiter {
 
     void remove(UUID playerId) {
         lastAcceptedTicks.remove(playerId);
+    }
+
+    void clear() {
+        lastAcceptedTicks.clear();
     }
 }

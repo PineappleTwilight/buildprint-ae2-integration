@@ -4,12 +4,17 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** Selects block items with at least one currently support-ready schematic position. */
+/**
+ * Selects BuildPrint material items with at least one currently support-ready schematic position.
+ *
+ * The material identity arrives as the canonical {@link SchematicPosition#itemId()} so decomposed
+ * cells (redstone wire, crops, potted plants, wall variants) count as the item the player supplies.
+ * Survival eligibility still comes from the complete expected block state, so a dependent block is
+ * only eligible where its support currently exists.
+ */
 public final class EligibleMaterialScanner {
     private EligibleMaterialScanner() {
     }
@@ -17,19 +22,19 @@ public final class EligibleMaterialScanner {
     public static Map<String, MaterialRank> scan(
             LevelReader level, BlockPos playerPosition, Iterable<SchematicPosition> positions) {
         Map<String, MaterialRank> bestByItem = new LinkedHashMap<>();
-        for (SchematicPosition candidate : positions) {
-            if (candidate == null || candidate.expectedState() == null || candidate.position() == null) {
-                continue;
-            }
+        if (level == null || playerPosition == null || positions == null) {
+            return bestByItem;
+        }
 
-            BlockState expected = candidate.expectedState();
-            if (!(expected.getBlock().asItem() instanceof BlockItem)) {
+        for (SchematicPosition candidate : positions) {
+            if (candidate == null || candidate.expectedState() == null || candidate.position() == null
+                    || candidate.itemId() == null || candidate.itemId().isBlank()) {
                 continue;
             }
 
             boolean canSurvive;
             try {
-                canSurvive = expected.canSurvive(level, candidate.position());
+                canSurvive = candidate.expectedState().canSurvive(level, candidate.position());
             } catch (RuntimeException exception) {
                 continue;
             }
@@ -37,12 +42,11 @@ public final class EligibleMaterialScanner {
                 continue;
             }
 
-            String itemId = BuiltInRegistries.ITEM.getKey(expected.getBlock().asItem()).toString();
             MaterialRank rank = new MaterialRank(
                     candidate.position().getY(),
                     candidate.position().distSqr(playerPosition),
                     candidate.materialOrder());
-            bestByItem.merge(itemId, rank,
+            bestByItem.merge(candidate.itemId(), rank,
                     (current, proposed) -> proposed.compareTo(current) < 0 ? proposed : current);
         }
         return bestByItem;

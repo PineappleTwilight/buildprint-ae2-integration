@@ -1,6 +1,6 @@
 # BuildPrint AE2 Integration
 
-A Minecraft 1.21.1 NeoForge compatibility mod that keeps BuildPrint's easy-place and printer materials stocked from Applied Energistics 2 ME storage through a functioning wireless terminal.
+A Minecraft 1.21.1 NeoForge compatibility mod that keeps BuildPrint's easy-place and printer materials stocked from Applied Energistics 2 ME storage through a functioning wireless terminal. It can also optionally mine printer mismatches with ordinary survival mechanics.
 
 ## Requirements
 
@@ -29,6 +29,8 @@ On the configured client interval while easy place or the printer is active, the
 
 The mod evaluates the complete expected block state with Minecraft's support rules. A material is requested only when at least one remaining nearby position can currently support it. This prevents lanterns, wall blocks, plants, and other dependent blocks from being supplied before their prerequisites exist. Eligible positions are prioritized by lower Y layer first and then distance to the player; the held item breaks equal-rank ties.
 
+BuildPrint's decomposed material identities are preserved during these scans, including redstone, seeds, fluid buckets, wall variants, and multi-material cells such as potted plants. Manual autocrafting retains its separate block-item-only restriction.
+
 The server uses AE2's own `WirelessTerminalMenuHost` and powered extraction path. It verifies terminal link status, access-point range, terminal battery, and network availability. Items move from existing ME stock into the player's ordinary inventory, and BuildPrint consumes them normally.
 
 Requests describe desired totals rather than amounts to add. The server recalculates the real deficit for every request, so a duplicated request cannot duplicate items. Requests are limited to 16 item types, validated against the item registry, and rate-limited per player.
@@ -40,11 +42,35 @@ Both intervals use game ticks; 20 ticks are one second at the normal tick rate.
 | Setting | Default | Range | Location and purpose |
 | --- | --- | --- | --- |
 | `restockIntervalTicks` | `10` | `1–200` | `config/buildprint_ae2-client.toml` on each client. Controls how often that player scans BuildPrint materials and requests restocking. |
+| `printerAutoBreak` | `false` | `true` or `false` | `config/buildprint_ae2-client.toml` on each client. Opts in to normal-survival mining of printer mismatches with the best suitable hotbar tool. |
 | `minimumRequestIntervalTicks` | `5` | `1–200` | `serverconfig/buildprint_ae2-server.toml` inside each world. Controls how often the server accepts a request from one player. |
 
 For a dedicated server, the world configuration is normally `world/serverconfig/buildprint_ae2-server.toml`. For single-player, it is `saves/<world>/serverconfig/buildprint_ae2-server.toml` inside the game directory.
 
 Changes apply to subsequent ticks and requests after NeoForge reloads the file; no restart is required. If the client interval is shorter than the server minimum, the server ignores requests that arrive too early. Use a client interval greater than or equal to the server minimum to avoid unnecessary packets.
+
+## Printer auto-break
+
+Auto-break is **disabled by default**. Enable it explicitly on each client:
+
+```toml
+printerAutoBreak = true
+```
+
+While BuildPrint's printer is active in survival mode, auto-break targets `WRONG_BLOCK` and `WRONG_STATE` positions. It does not clear `EXTRA` blocks, mine in adventure/creative/spectator mode, or run over an open screen or manual attack input.
+
+The controller considers all nine hotbar slots, including Efficiency and other main-hand mining-efficiency modifiers, and prefers the current slot on speed ties. BuildPrint-protected slots are respected. It never rearranges inventory or uses off-hotbar tools. A block that requires a correct harvesting tool is skipped when no suitable hotbar stack is available.
+
+Mining uses Minecraft's normal start/continue/stop interaction path: ordinary mining time, tool durability, reach, line of sight, harvest checks, server protection, and server-authoritative drops still apply. No custom break packet or direct client-side world removal is used.
+
+For safety, auto-break skips:
+
+- Block entities, TNT, fluids and waterlogged blocks, and unbreakable blocks.
+- Unloaded, unreachable, or occluded positions.
+- Cells where overlapping visible placements expect the current block, air, different replacements, or an unverifiable state.
+- Targets whose live block or expected schematic state changed since selection.
+
+Only one target is mined at a time. Immediate denials and detected server rollbacks use a 20-tick-per-failure retry cooldown capped at 200 ticks. The previous selected slot is restored only while automation still owns the selection; an external slot change is not overridden.
 
 ## Autocrafting
 
@@ -106,6 +132,8 @@ The approved architecture and constraints are documented in:
 - [`docs/superpowers/specs/2026-12-11-buildprint-ae2-integration-design.md`](docs/superpowers/specs/2026-12-11-buildprint-ae2-integration-design.md)
 - [`docs/superpowers/specs/2026-12-12-configurable-restocking-interval-design.md`](docs/superpowers/specs/2026-12-12-configurable-restocking-interval-design.md)
 - [`docs/superpowers/specs/2026-12-12-autocrafting-and-build-awareness-design.md`](docs/superpowers/specs/2026-12-12-autocrafting-and-build-awareness-design.md)
+- [`docs/superpowers/specs/2026-12-14-printer-auto-break-and-audit-fixes-design.md`](docs/superpowers/specs/2026-12-14-printer-auto-break-and-audit-fixes-design.md)
+- [`docs/audits/2026-12-14-mod-audit.md`](docs/audits/2026-12-14-mod-audit.md)
 
 ## License
 
